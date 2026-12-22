@@ -19,6 +19,8 @@ function score(p:Seat,active=false,left=false):Score{
 }
 function scores(t:Table){return [...(t.departed??[]),...t.seats.map(p=>score(p,!!t.turn))]}
 export type Table = {
+  // Monotonically identifies a deal, including a new session that reuses hand 1.
+  dealId?:number,
   standardRaises?:boolean, sevenTwo?:{winner:number,total:number,count:number},
   newBlinds?:boolean, vote?:{ids:number[],yes:number[]},
   second?:Card[],runResults?:string[],
@@ -33,7 +35,7 @@ export type Table = {
 };
 type Line = {id:number,who:string,body:string,at:number};
 export type Input = {type:string, key:string, code?:string, name?:string, icon?:number, step?:number, timedRounds?:boolean,
-  twice?:boolean,op?:string,refillSeq?:number,kickSeq?:number,handId?:number,during?:boolean,
+  twice?:boolean,op?:string,refillSeq?:number,kickSeq?:number,handId?:number,dealId?:number,during?:boolean,
   amount?:number, body?:string, mid?:string, id?:number, since?:number};
 const MAX = 8, START = 5000, SB = 25, BB = 50, CLOCK = 60_000;
 const SEVEN_TWO_BONUS=50;
@@ -161,6 +163,7 @@ function deal(t:Table,now:number){
   fixSeats(t);
   const joined=t.seats.filter(s=>online(s,now)&&s.chips>0);
   check(joined.length>=2,'至少需要两名有筹码的在线玩家');
+  t.dealId=(t.dealId??t.hand)+1;
   const btn=joined.find(p=>p.seatNo!>t.buttonSeat!)??joined[0];
   t.buttonSeat=btn.seatNo;
   t.newBlinds=true;
@@ -381,6 +384,10 @@ export function apply(t:Table,a:Input,now:number) {
     if(now-s.seen<12000)return false;
     s.seen=now;return true;
   }
+  // Clients attach a monotonically increasing deal number. A delayed confirmation
+  // must not act on the next hand, even when a new session also begins at hand 1.
+  if(a.dealId!==undefined&&a.type!=='chat')
+    check(a.dealId===(t.dealId??t.hand),'已进入下一手，请重新确认');
   s.seen=now;
   if(a.type==='runVote'){
     const vote=t.vote;
@@ -501,7 +508,7 @@ export function view(t:Table,key:string,now:number){
   const {code,host,hand,button,sb,bb,board,street,turn,step,deadline,result,lines,ended}=t;
   const nextTurn=turn>0?pendingAfter(t,turn)?.id??0:0;
   return {code,host,hand,button,sb,bb,board,street,turn,step,deadline,result,lines,ended,now,
-    nextTurn,
+    nextTurn,dealId:t.dealId??hand,
     blinds:turn&&!t.newBlinds?'20 / 40':'25 / 50',standardRaises:!turn||!!t.standardRaises,
     sevenTwo:!turn?t.sevenTwo:undefined,starter:starter(t,now),
     vote:t.vote?{eligible:t.vote.ids.includes(me.id),sent:t.vote.yes.includes(me.id)}:undefined,

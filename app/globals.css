@@ -18,7 +18,7 @@ button svg{stroke-width:1.9}html{scrollbar-color:#527768 #10352e}
 .round{padding:0;width:42px;height:42px;flex-shrink:0}
 .lobby{width:min(1140px,91%);margin:auto;display:flex;align-items:center;justify-content:center;gap:clamp(54px,8vw,120px);padding:clamp(22px,5vh,65px) 0 8vh}
 .poster{flex:1;position:relative;text-align:center;max-width:550px}
-.hero{width:100%;display:block;margin:0 auto;filter:drop-shadow(0 12px 14px #021e1959);animation:deal .55s ease-out}
+.hero{width:100%;display:block;margin:0 auto;filter:drop-shadow(0 12px 14px #021e1959);animation:intro .38s cubic-bezier(.2,.8,.24,1) backwards}
 .logoTitle{display:flex;align-items:center;justify-content:center;gap:26px;margin-top:4px}
 .logoTitle h1{font-size:clamp(46px,4.5vw,72px);line-height:1.22;letter-spacing:.09em;padding-left:.09em;font-weight:1000;transform:skew(-7deg);color:#fff3ce;text-shadow:0 3px #d1b983,0 6px 0 #123e32,0 8px 12px #08271e70}
 .logoTitle span{font-size:26px;color:var(--gold)}
@@ -43,7 +43,7 @@ button svg{stroke-width:1.9}html{scrollbar-color:#527768 #10352e}
 .inviteTitle h2{font-size:24px}.roomtag{color:#bcdbcc;text-align:center}.roomtag strong{letter-spacing:.1em;color:var(--gold);margin-left:5px}
 .resume{color:var(--gold);font-size:15px;padding:10px;letter-spacing:1px}
 footer{text-align:center;font-size:13px;letter-spacing:.08em;padding:14px 12px calc(var(--safe) + 10px);color:#a1bdae}
-@keyframes deal{from{transform:translateY(7px) rotate(-4deg);opacity:.1}to{opacity:1;transform:none}}
+
 @keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin 1s linear infinite}
 @media(max-width:820px){
   .landing{background:radial-gradient(ellipse 100% 68% at 50% 31%,#17604c,#0e4839 53%,#082f29 98%)}
@@ -85,7 +85,7 @@ body:has(.play){background:#041e1a}
 .center button{pointer-events:auto}
 .stage,.welcome p{font-size:14px;color:#d0e9ce}.pot{font-size:16px;gap:6px;color:#fff4ce}.pot svg{color:var(--gold)}.pot b{font-size:24px;color:var(--gold);font-variant-numeric:tabular-nums}
 .board,.pair{display:flex;justify-content:center;gap:5px}
-.card{width:var(--card);height:calc(var(--card)*1.36);border-radius:calc(var(--card)*.12);background:linear-gradient(135deg,#fff,#fff6dc);color:#122723;line-height:1;box-shadow:0 2px 0 #c9bda1,0 4px 8px #00171452;font-family:Georgia,"Times New Roman",serif;display:flex;flex-direction:column;padding:calc(var(--card)*.08);animation:deal .25s ease-out}
+.card{width:var(--card);height:calc(var(--card)*1.36);border-radius:calc(var(--card)*.12);background:linear-gradient(135deg,#fff,#fff6dc);color:#122723;line-height:1;box-shadow:0 2px 0 #c9bda1,0 4px 8px #00171452;font-family:Georgia,"Times New Roman",serif;display:flex;flex-direction:column;padding:calc(var(--card)*.08)}
 .card b{font-size:calc(var(--card)*.5);font-weight:800;letter-spacing:-.035em;text-align:left}.card i{font-style:normal;font-size:calc(var(--card)*.66);text-align:right}
 .card.red{color:#cf3932}.card.empty{background:#002c2133;box-shadow:none;border:1.5px dashed #f9efd447;animation:none}
 .target,.result{font-size:15px;color:#f6f8da;max-width:94%;line-height:1.4;overflow-wrap:anywhere}
@@ -106,8 +106,8 @@ body:has(.play){background:#041e1a}
 .waiting{display:grid;place-content:center;font-size:16px;color:#c6dcce;background:#ffffff08;border-radius:15px}
 /* Table controls, chat and invitations */
 .shade{position:fixed;inset:0;z-index:15;background:#00120fc4;display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(5px)}
-.sheet{background:linear-gradient(#123e34,#0a2c27);width:min(480px,100%);max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #bddbbc4a;padding:0 22px 25px;border-radius:26px;box-shadow:0 14px 48px #00130d88;animation:rise .18s ease-out}
-@keyframes rise{from{transform:translateY(15px);opacity:.5}to{transform:none;opacity:1}}
+.sheet{background:linear-gradient(#123e34,#0a2c27);width:min(480px,100%);max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #bddbbc4a;padding:0 22px 25px;border-radius:26px;box-shadow:0 14px 48px #00130d88}
+
 .sheetbar{position:sticky;top:0;z-index:1;background:#123e34;justify-content:space-between;height:72px}
 .sheetbar h2{font-size:21px;letter-spacing:.035em}.sheetbar .round{border-color:transparent;background:#ffffff0a}
 .rules h3{font-size:17px;color:var(--gold);margin-bottom:7px}.rules p{font-size:16px;line-height:1.7;color:#d7e8da;margin-bottom:23px}.rules .chips{margin-bottom:22px}
@@ -277,19 +277,10 @@ body:has(.play){background:#041e1a}
 
 /* Only backs travel across the felt. The real cards stay attached to their seats. */
 .flight-layer{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden}
-.flight-layer .back.in-flight{position:absolute;top:50%;left:50%;width:clamp(23px,7cqh,42px);margin:0;opacity:0;transform:none;box-shadow:0 4px 10px #00191170}
-.board .card:not(.empty),.exposed .seat-head .card{animation:turn-face .32s cubic-bezier(.2,.75,.28,1) backwards}
-.board .card:not(.empty):nth-child(2){animation-delay:65ms}
-.board .card:not(.empty):nth-child(3){animation-delay:130ms}
-.exposed .seat-head .card+.card{animation-delay:75ms}
-@keyframes turn-face{
-  0%{opacity:0;transform:perspective(370px) translateY(-9px) rotateY(85deg) scale(.94)}
-  55%{opacity:1;transform:perspective(370px) translateY(-2px) rotateY(-7deg)}
-  100%{opacity:1;transform:none}
-}
+.flight-layer .back.in-flight{position:absolute;top:0;left:0;margin:0;opacity:0;transform:none;transform:none;box-shadow:0 4px 10px #00191170}
 .seat.active,.seat.on-deck{z-index:2}
 .seat.active{z-index:3}
-.active .plate{position:relative;overflow:hidden;color:#33260e;background:linear-gradient(#fff3b9,#ffce54);border-color:#fff6cc;box-shadow:0 0 0 2px #ffc640,0 0 18px #ffcc439c;animation:seat-glow 1.65s ease-in-out infinite}
+.active .plate{position:relative;overflow:hidden;color:#33260e;background:linear-gradient(#fff3b9,#ffce54);border-color:#fff6cc;box-shadow:0 0 0 2px #ffc640,0 0 18px #ffcc439c}
 .active .plate b,.active .identity i{color:#382400}
 .active .identity i{background:#62320021}
 .active .identity strong{background:#382d0f;color:#fff1ab}
@@ -308,7 +299,7 @@ body:has(.play){background:#041e1a}
 .turn-now.urgent{background:#ffad89;color:#421b12}
 .turn-next{color:#bdf6ff;background:#103c44;box-shadow:inset 0 0 0 1px #72daee}
 .turn-last{color:#e3f0da;background:#08362dc4;font-weight:500}
-@keyframes seat-glow{50%{box-shadow:0 0 0 3px #ffcb50,0 0 23px 3px #ffca4385}}
+
 @container(max-width:365px) or (max-height:410px){
   .turn-order{gap:4px;font-size:12px;margin-top:1px}
   .turn-order span{padding:4px 7px;gap:4px}

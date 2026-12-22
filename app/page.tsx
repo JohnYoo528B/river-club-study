@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { BookOpen, Dices, UsersRound, CirclePlus, Hash, Coins, X, Spade, LoaderCircle, ChevronLeft } from "lucide-react";
 import type { View, Input } from "@/lib/game";
-import {Avatar, TableScreen, Sheet, Chips} from "./table";
+import {Sheet} from './sheet';
+import {Avatar, TableScreen, Chips} from "./table";
 
 const names=['栗子','橘子','花卷','可乐','鱼丸','麦芽','二饼','芝麻','泡芙','桃酥','麻薯','年糕','豆包','薄荷','团子','阿福'];
 function randomName(){return names[Math.floor(Math.random()*names.length)]+(Math.floor(Math.random()*90)+10)}
@@ -56,10 +57,11 @@ export default function Page(){
   const [offline,setOffline]=useState(false);
   const syncNow=useRef<()=>void>(()=>{});
   const [message,setMessage]=useState('');
-  const [state,setState]=useState<View|null>(null);
+  const [state,setState]=useState<(View&{instant?:boolean})|null>(null);
   const [session,setSession]=useState<Session|null>(null);
   const ref=useRef<Session|null>(null);
   const rev=useRef(0);
+  const lastSync=useRef(0);
   const guard=useRef(false);
   const initialized=useRef(false);
   const msgTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -68,17 +70,20 @@ export default function Page(){
     if(msgTimer.current)clearTimeout(msgTimer.current);
     msgTimer.current=setTimeout(()=>setMessage(''),3200);
   },[]);
-  const update=useCallback((reply:Reply|null,who:Session)=>{
+  const update=useCallback((reply:Reply|null,who:Session,recovery=false)=>{
     if(ref.current!==who)return;
     setOffline(false);
+    const at=performance.now();
+    const instant=recovery||document.hidden||(lastSync.current>0&&at-lastSync.current>4600);
+    lastSync.current=at;
     if(!reply||reply.v<rev.current)return;
     rev.current=reply.v;
-    setState(reply.table);
+    setState({...reply.table,instant});
   },[]);
   const home=useCallback((forget=false)=>{
     const c=ref.current?.code;
     if(c&&forget){save('seat.'+c,''); if(read('recent')===c)save('recent','')}
-    ref.current=null; rev.current=0;setState(null);setSession(null);setCode('');setMode('home');
+    ref.current=null; rev.current=0;lastSync.current=0;setState(null);setSession(null);setCode('');setMode('home');
     setRecent(read('recent'));setOffline(false);useUrl();
   },[]);
   async function enter(join:boolean,room=code,restore=false){
@@ -94,7 +99,7 @@ export default function Page(){
       const next={code:t.code,key};
       save('seat.'+t.code,key);save('recent',t.code);save('name',p.name);save('icon',String(p.icon));setName(p.name);setIcon(p.icon);
       save('pending.'+t.code,'');
-      ref.current=next;rev.current=0;setSession(next);update(reply,next);useUrl(t.code);
+      ref.current=next;rev.current=0;setSession(next);update(reply,next,restore);useUrl(t.code);
     }catch(e){
       if(e instanceof ApiError&&e.expired){
         save('pending.'+room,'');
@@ -122,7 +127,7 @@ export default function Page(){
       requesting=true;
       try{
         const reply=await once({...session,type:'poll',since:force?undefined:rev.current},failures?5500:3400);
-        if(!stopped&&current===generation){update(reply,session);failures=0}
+        if(!stopped&&current===generation){update(reply,session,force||failures>0);failures=0}
       }catch(e){
         if(stopped||current!==generation)return;
         if(e instanceof ApiError&&e.expired){stopped=true;home(true);toast(e.message);return}
@@ -163,11 +168,12 @@ export default function Page(){
     if(!session||!state||guard.current)return false;
     guard.current=true;setBusy(true);
     try{
-      const reply=await api({...a,...session,step:state.step,op:token()});
+      const reply=await api({...a,...session,step:state.step,dealId:state.dealId,op:token()});
       if(ref.current!==session)return false;
       if(reply?.left)home(true);else update(reply,session);
       return true;
     }catch(e){
+      if(ref.current!==session)return false;
       toast((e as Error).message);
       if(e instanceof ApiError&&(e.status===0||e.status>=500))setOffline(true);
       syncNow.current();
@@ -177,7 +183,7 @@ export default function Page(){
   function submit(e:FormEvent){e.preventDefault();void enter(mode!=='home')}
   const join=mode!=='home';
   return <>
-  {state?<TableScreen t={state} send={send} help={()=>setHelp(true)} home={()=>home()} busy={busy} offline={offline} reconnect={()=>syncNow.current()} toast={toast}/>:
+  {state?<TableScreen instant={!!state.instant} t={state} send={send} help={()=>setHelp(true)} home={()=>home()} busy={busy} offline={offline} reconnect={()=>syncNow.current()} toast={toast}/>:
     <main className="landing">
       <header className="bar">
         <div className="wordmark"><img width="35" height="35" src="/favicon.svg" alt=""/>River Club</div>
@@ -189,7 +195,7 @@ export default function Page(){
           <div className="logoTitle"><span>♦</span><h1>河岸牌桌</h1><span>♦</span></div>
           <div className="slogan">TEXAS HOLD’EM</div>
         </section>
-        <form className="entry" onSubmit={submit}>
+        <form key={mode} className="entry" onSubmit={submit}>
           {join?<div className="inviteTitle">
             <button type="button" className="round" aria-label="返回首页" onClick={()=>home()}><ChevronLeft size={21}/></button>
             <h2>{mode==='invite'?'加入测试房间':'加入牌桌'}</h2>
@@ -200,12 +206,12 @@ export default function Page(){
           {mode==='join'&&<label className="field codefield"><Hash/><input aria-label="房间号" placeholder="输入 8 位房间号" autoCapitalize="characters" autoComplete="off" value={code} onChange={e=>setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8))}/></label>}
           <div className="nameLabel"><label htmlFor="player">你的昵称</label></div>
           <div className="field">
-            <button type="button" aria-label="换个头像" className="avatarbtn" onClick={()=>setIcon((icon+1)%8)}><Avatar i={icon}/></button>
+            <button type="button" aria-label="换个头像" className="avatarbtn" onClick={()=>setIcon((icon+1)%8)}><Avatar key={icon} i={icon}/></button>
             <input id="player" autoComplete="off" maxLength={10} placeholder="输入昵称" value={name} onFocus={e=>e.target.select()} onChange={e=>setName(e.target.value)}/>
             <button type="button" aria-label="随机昵称和头像" className="dice" onClick={()=>{setName(randomName());setIcon((icon+1)%8)}}><Dices size={23}/></button>
           </div>
           <a href="/notice.html" target="_blank" rel="noopener noreferrer" className="study-notice">
-            <strong>仅供个人学习研究 · 严禁任何形式的赌博</strong>
+            <strong>学习研究演示 · 严禁任何形式的赌博</strong>
             <span>筹码不可兑换，禁止场外结算　<b>查看声明 ›</b></span>
           </a>
           <button className="btn primary" type="submit" disabled={busy}>{busy?<LoaderCircle className="spin"/>:join?<UsersRound/>:<CirclePlus/>}{busy?'连接中…':join?'入座':'创建牌桌'}</button>
@@ -213,11 +219,11 @@ export default function Page(){
           {!join&&recent&&<button type="button" className="resume" onClick={()=>enter(true,recent,true)}>回到牌桌 {recent}</button>}
         </form>
       </div>
-      <footer>个人研究版 · 仅限成年人参与测试</footer>
+      <footer>开源研究版 · 仅限成年人参与测试</footer>
     </main>}
     {help&&<Sheet title="玩法说明" close={()=>setHelp(false)}>
       <article className="rules">
-        <h3>仅供个人学习研究</h3><p>本项目反对、不支持、不鼓励、不认可任何形式的赌博。禁止线上、线下赌博和一切变相兑付。仅限成年人测试。<a href="/notice.html" rel="noopener noreferrer" target="_blank">使用声明与数据说明</a></p>
+        <h3>本机学习与研究演示</h3><p>项目反对、不支持、不鼓励、不认可任何形式的赌博。禁止线上、线下赌博和一切变相兑付。仅限成年人测试。<a href="/notice.html" rel="noopener noreferrer" target="_blank">使用声明与数据说明</a></p>
         <h3>测试房间</h3><p>用虚构昵称创建牌桌。可以复制邀请链接在另一独立浏览器窗口测试。支持 2 至 8 人，建议 6–8 人。房主点击「开始发牌」，中途加入者从下一手开始。</p>
         <h3>固定座位与轮庄</h3><p>所有人从左上角的 1 号位开始顺时针排座。绿色「我」代表你的座位，点底牌可以放大。每手结束后，刚才的庄家可立即发下一手，其他人等 15 秒自动发牌。在线且有筹码的玩家少于两人时停等。房主可在两手之间通过牌桌管理切换为手动发牌。</p>
         <h3>小盲 25，大盲 50</h3><p>翻牌前最低加到 100，翻牌后各轮首次下注至少 50。再加注至少增加上一次完整下注或加注的增量。从 50 加到 150 后，下一人最低加到 250。输入框填本轮总额，从最低额起按 5 递增。筹码不足可全下。已行动玩家面对不足一次完整加注的累计增量时，只能跟注或弃牌。</p>

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './motion.css';
+import './responsive.css';
 export const metadata:Metadata={
-  title:'河岸牌桌 · 个人学习研究版',
-  description:'用于研究多人回合与状态同步的程序示例。仅限个人学习研究，禁止任何形式的赌博，虚拟筹码不可兑换。',
+  title:'河岸牌桌 · 开源研究版',
+  description:'数学、前端设计与多端同步研究示例。演示严禁任何形式的赌博，虚拟筹码不可兑换。',
   robots:{index:false,follow:false},
   icons:{icon:'/favicon.svg'},
   referrer:'no-referrer'

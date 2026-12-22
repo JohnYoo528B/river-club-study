@@ -1,13 +1,16 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
-import { BookOpen, Check, Coins, Copy, Crown, History, House, Link2, LogOut, Menu, MessageCircle, Send, Share2, Spade, Trophy, UserPlus, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { BookOpen, Check, Coins, Copy, Crown, History, House, Link2, LogOut, Menu, MessageCircle, Send, Share2, Spade, Trophy, UserPlus } from "lucide-react";
 import type { View, Card } from "@/lib/game";
+import { useTableMotion } from './motion';
+import { useCountdown } from './countdown';
+import { Sheet } from './sheet';
 import type { Action } from "./page";
 import { denominations, canBuild } from '../lib/chips.mjs';
 
 type Player=View['seats'][number];
 type Send=(a:Action)=>Promise<boolean>;
-type Props={t:View,send:Send,busy:boolean,offline:boolean,reconnect:()=>void,help:()=>void,home:()=>void,toast:(s:string)=>void};
+type Props={t:View,instant:boolean,send:Send,busy:boolean,offline:boolean,reconnect:()=>void,help:()=>void,home:()=>void,toast:(s:string)=>void};
 const format=(v:number)=>v.toLocaleString('en-US');
 const values=denominations;
 const colors=['#b94877','#359888','#417fc0','#d64b45','#8561bc','#cf8532','#293a46'];
@@ -29,16 +32,6 @@ function Chip({n}:{n:number}){return <span className="chip" style={{'--chip':col
 export function Chips({add}:{add?:(n:number)=>void}){
   return <div className="chips">{values.map(n=>add?<button key={n} aria-label={'加 '+n} onClick={()=>add(n)}><Chip n={n}/></button>:<Chip n={n} key={n}/>)}</div>
 }
-export function Sheet({title,children,close}:{title:string,children:ReactNode,close:()=>void}){
-  useEffect(()=>{
-    const fn=(e:KeyboardEvent)=>{if(e.key==='Escape')close()};
-    window.addEventListener('keydown',fn);
-    return ()=>window.removeEventListener('keydown',fn);
-  },[close]);
-  return <div className="shade" onClick={close}><section className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={e=>e.stopPropagation()}>
-    <div className="sheetbar"><h2>{title}</h2><button className="round" aria-label="关闭" onClick={close}><X size={21}/></button></div>{children}
-  </section></div>
-}
 function PlayingCard({card}:{card?:Card}){
   if(!card)return <div className="card empty"/>;
   const suit=({h:'♥',d:'♦',s:'♠',c:'♣'} as Record<string,string>)[card.suit];
@@ -46,45 +39,6 @@ function PlayingCard({card}:{card?:Card}){
 }
 function Pair({p}:{p:Player}){
   return <div className={p.folded&&p.shown?'pair folded-show':'pair'}>{p.cards.length?p.cards.map((c,i)=><PlayingCard key={i} card={c}/>):p.playing&&!p.folded?<><div className="back"/><div className="back"/></>:null}</div>
-}
-// Animate backs only, using the actual card destinations. Polls and reconnects never trigger a new deal.
-function useDealMotion(t:View){
-  const arena=useRef<HTMLElement>(null);
-  const last=useRef({hand:t.hand,ended:t.ended});
-  useLayoutEffect(()=>{
-    const prev=last.current;
-    last.current={hand:t.hand,ended:t.ended};
-    const root=arena.current;
-    if(!root||!t.hand||t.ended||!t.turn||(prev.hand===t.hand&&!prev.ended)||
-       !root.animate||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)return;
-    const layer=root.querySelector<HTMLElement>('.flight-layer');
-    if(!layer)return;
-    const box=layer.getBoundingClientRect();
-    const seats=t.seats.filter(p=>p.playing);
-    const first=seats.findIndex(p=>p.id===t.button)+1;
-    const order=[...seats.slice(first),...seats.slice(0,first)];
-    const targets=order.map(p=>Array.from(root.querySelectorAll<HTMLElement>('[data-player="'+p.id+'"] .seat-head .pair > *')).map(card=>({card,rect:card.getBoundingClientRect()})));
-    const animations:Animation[]=[];
-    for(let round=0;round<2;round++)targets.forEach((pair,i)=>{
-      const dest=pair[round];
-      if(!dest)return;
-      const {rect,card}=dest;
-      const delay=(order.length*round+i)*34;
-      const x=rect.left+rect.width/2-box.left-box.width/2,y=rect.top+rect.height/2-box.top-box.height/2;
-      const back=document.createElement('i');
-      back.className='back in-flight';
-      layer.appendChild(back);
-      const flight=back.animate([
-        {transform:'translate(-50%,-50%) scale(.58) rotate(-24deg)',opacity:0},
-        {opacity:1,offset:.16},
-        {transform:'translate(calc(-50% + '+x+'px),calc(-50% + '+y+'px)) scale(.91) rotate('+(round?9:-9)+'deg)',opacity:1}
-      ],{duration:245,delay,easing:'cubic-bezier(.25,.72,.33,1)'});
-      flight.onfinish=()=>back.remove();
-      animations.push(flight,card.animate([{opacity:0},{opacity:1}],{duration:95,delay:delay+202,fill:'backwards'}));
-    });
-    return ()=>{animations.forEach(a=>a.cancel());layer.replaceChildren()};
-  },[t.hand,t.ended]);
-  return arena;
 }
 function position(t:View,p:Player){
   if(p.chips<0)return '暂停入局';
@@ -113,7 +67,7 @@ function Seat({t,p,slot,seconds,zoom}:{t:View,p:Player,slot:number,seconds:numbe
     <div className="plate">
       <div className="identity"><i>{slot}</i><span>{p.name}</span>{own&&<strong>我</strong>}</div>
       <b>{format(p.chips)}</b>
-      {active&&<span className="turn-meter" aria-hidden="true" style={{transform:'scaleX('+Math.min(1,seconds/60)+')'}}/>}
+      {active&&<span key={t.step} className="turn-meter" aria-hidden="true" style={{transform:'scaleX('+Math.min(1,seconds/60)+')'}}/>}
     </div>
     <div className="seat-notes">
       {role&&<span className={'role '+(p.id===t.button?'button':p.id===t.sb?'small':'big')}>{role}</span>}
@@ -151,18 +105,40 @@ function Chat({t,send,close,busy,history}:{t:View,send:Send,close:()=>void,busy:
   const [body,setBody]=useState('');
   const [all,setAll]=useState(history);
   const bottom=useRef<HTMLDivElement>(null);
+  const follow=useRef(true);
+  const [unread,mark]=useState(false);
+  const scrollEnd=()=>{
+    const list=bottom.current;
+    follow.current=true;
+    if(list)list.scrollTop=list.scrollHeight;
+    mark(false);
+  };
+  const switchTab=(next:boolean)=>{follow.current=true;setAll(next);scrollEnd()};
   const lines=t.lines.filter(l=>all||l.who);
   const last=lines.at(-1)?.id;
-  useEffect(()=>{if(bottom.current)bottom.current.scrollTop=bottom.current.scrollHeight},[last,all]);
-  const post=async(value:string)=>{if(value.trim()&&await send({type:'chat',body:value,mid:Date.now().toString(36)}))setBody('')};
+  useLayoutEffect(()=>{if(follow.current)scrollEnd();else mark(true)},[last,all]);
+  const edited=useRef(0);
+  const post=async(value:string,draft=false)=>{
+    const version=edited.current;
+    if(!value.trim()||!await send({type:'chat',body:value,mid:Date.now().toString(36)}))return;
+    if(draft&&version===edited.current)setBody('');
+    scrollEnd();
+  };
   return <Sheet title="牌桌消息" close={close}>
-    <div className="tabs"><button className={!all?'current':''} onClick={()=>setAll(false)}>聊天</button><button className={all?'current':''} onClick={()=>setAll(true)}>全部记录</button></div>
-    <div ref={bottom} className="lines">
+    <div className="tabs"><button aria-pressed={!all} className={!all?'current':''} onClick={()=>switchTab(false)}>聊天</button><button aria-pressed={all} className={all?'current':''} onClick={()=>switchTab(true)}>全部记录</button></div>
+    <div className="chat-scroll">
+    <div ref={bottom} className="lines" role="log" aria-label={all?'全部记录':'聊天消息列表'} tabIndex={0} key={all?1:0} onScroll={e=>{
+      const list=e.currentTarget;
+      follow.current=list.scrollHeight-list.clientHeight-list.scrollTop<28;
+      if(follow.current)mark(false);
+    }}>
       {!lines.length&&<p className="empty-msg">跟同桌打个招呼吧</p>}
       {lines.map(l=><p key={l.id} className={l.who?'bubble':'event'}>{l.who&&<b>{l.who}</b>}{l.body}</p>)}
     </div>
+    {unread&&<button className="jump-new" onClick={scrollEnd}>新消息 ↓</button>}
+    </div>
     <div className="quick smiles">{['好牌！','到你啦','稍等一下','再来一手'].map(v=><button disabled={busy} key={v} onClick={()=>post(v)}>{v}</button>)}</div>
-    <form className="post" onSubmit={e=>{e.preventDefault();void post(body)}}><input aria-label="聊天消息" value={body} placeholder="说点什么…" maxLength={100} onChange={e=>setBody(e.target.value)}/><button aria-label="发送" disabled={!body.trim()||busy}><Send size={20}/></button></form>
+    <form className="post" onSubmit={e=>{e.preventDefault();void post(body,true)}}><input aria-label="聊天消息" value={body} placeholder="说点什么…" maxLength={100} onChange={e=>{edited.current++;setBody(e.target.value)}}/><button aria-label="发送" disabled={!body.trim()||busy}><Send size={20}/></button></form>
   </Sheet>
 }
 function Invite({code,close,toast}:{code:string,close:()=>void,toast:(s:string)=>void}){
@@ -295,39 +271,38 @@ function Outcome({t,players,close,log}:{t:View,players:Finalists,close:()=>void,
   </Sheet>
 }
 type Panel='invite'|'chat'|'log'|'options'|'raise'|'hand'|'reset'|'scores'|'reveal'|'outcome'|'';
-export function TableScreen({t,send,busy,offline,reconnect,home,help,toast}:Props){
-  const arena=useDealMotion(t);
-  const [panel,setPanel]=useState<Panel>('');
+export function TableScreen({t,instant,send,busy,offline,reconnect,home,help,toast}:Props){
+  const root=useTableMotion(t,offline,instant);
+  const [enterFromLobby]=useState(!instant);
+  const deal=t.dealId??t.hand;
+  const [selection,select]=useState({name:'' as Panel,deal,step:t.step});
+  const setPanel=(name:Panel)=>select({name,deal,step:t.step});
+  // A new hand may reuse number 1. Do not render even a single frame of its cards in an old dialog.
+  const scoped=['raise','hand','reset','reveal','outcome'].includes(selection.name);
+  const panel=(scoped&&selection.deal!==deal)||(selection.name==='raise'&&selection.step!==t.step)?'':selection.name;
   const [start,setStart]=useState(0);
   const [read,setRead]=useState(0);
-  const [now,setNow]=useState(t.now);
-  const [exit,setExit]=useState(false);
-  const close=()=>{setPanel('');setExit(false);setStart(0)};
+  const [exitDeal,setExitDeal]=useState(-1);
+  const exit=exitDeal===deal;
+  const close=()=>{setPanel('');setExitDeal(-1);setStart(0)};
   const chat=t.lines.filter(l=>l.who).at(-1);
   const active=t.turn===t.me;
-  useEffect(()=>{
-    const offset=t.now-Date.now();setNow(t.now);
-    const id=setInterval(()=>setNow(Date.now()+offset),400);
-    return ()=>clearInterval(id);
-  },[t.now]);
-  useEffect(()=>{if(!active&&panel==='raise')setPanel('')},[active,panel]);
-  useEffect(()=>{setPanel(p=>p==='hand'||p==='reset'||p==='reveal'||p==='outcome'?'':p)},[t.hand]);
   useEffect(()=>{if(panel==='chat'||panel==='log')setRead(chat?.id||0)},[panel,chat?.id]);
   useEffect(()=>{if(t.vote?.eligible&&!t.vote.sent)setPanel('')},[t.vote?.eligible,t.vote?.sent]);
-  const seconds=Math.max(0,Math.ceil((t.deadline-now)/1000));
+  const countdown=useCountdown(t.turn?t.deadline:t.timedRounds?t.nextAt:t.ended?t.ended+2600:0,t.now);
+  const seconds=t.turn?countdown:0;
   // An old server may still be finishing a request without numbered seats.
   const players=t.seats.map((p,i)=>({...p,seatNo:p.seatNo??i+1}));
   const me=players.find(p=>p.id===t.me)!;
   const host=t.me===t.host;
   const reset=t.hand>0&&!t.turn&&!players.some(p=>p.chips<0)&&players.filter(p=>p.chips>0).length<2;
   const ready=t.seats.filter(p=>p.online&&(reset||p.chips>0)).length>=2;
-  const nextWait=t.timedRounds?0:Math.ceil((t.ended+2600-now)/1000);
-  const count=Math.max(0,Math.ceil((t.nextAt-now)/1000));
+  const nextWait=t.timedRounds?0:countdown;
+  const count=t.timedRounds?countdown:0;
   const nextText=!t.nextAt?'等待足够的玩家':count?count+' 秒后自动发牌':'正在发牌…';
   const actor=players.find(p=>p.id===t.turn);
   const next=players.find(p=>p.id===t.nextTurn);
   const mayReveal=me.folded&&!me.shown&&me.cards.length===2&&!!t.turn;
-  useEffect(()=>{if(!mayReveal)setPanel(p=>p==='reveal'?'':p)},[mayReveal]);
   const first=!t.hand;
   const inHand:Finalists=(!t.turn&&t.finalists)||players.filter(p=>p.playing&&!p.folded);
   const winners=inHand.filter(p=>p.won>0);
@@ -335,7 +310,7 @@ export function TableScreen({t,send,busy,offline,reconnect,home,help,toast}:Prop
   const openResult=()=>setPanel(finished?'outcome':'log');
   const l=t.legal;
   const last=t.lines.at(-1);
-  return <main className="play">
+  return <main className={enterFromLobby?'play from-lobby':'play'} ref={root}>
     <header className="bar">
       <button className="round" aria-label="牌桌管理" onClick={()=>setPanel('options')}><Menu size={21}/></button>
       <button className="tableNo" onClick={()=>setPanel('invite')}>
@@ -347,7 +322,7 @@ export function TableScreen({t,send,busy,offline,reconnect,home,help,toast}:Prop
       <button className="quiet invite" onClick={()=>setPanel('invite')}><UserPlus size={18}/>邀请</button>
     </header>
     {offline&&<button className="disconnected" onClick={reconnect}>正在重连 · 点此立即同步</button>}
-    <section className="arena" ref={arena}>
+    <section className="arena">
       <div className="felt"><div className="felt-logo">River Club</div></div>
       <div className="flight-layer" aria-hidden="true"/>
       {Array.from({length:8},(_,i)=>{
@@ -362,9 +337,13 @@ export function TableScreen({t,send,busy,offline,reconnect,home,help,toast}:Prop
         <p>{ready?(host?'人齐后就可以发牌了':'等待房主发牌'):'至少 2 人即可开局'}</p>
         <button onClick={()=>setPanel('invite')}><Link2 size={17}/>邀请好友</button>
       </div>:<div className={t.second?"center double-board":"center"}>
-        {t.sevenTwo?<button className="bounty" onClick={()=>setPanel('log')}>异色 7–2 · {t.sevenTwo.count} × 50 · +{t.sevenTwo.total}</button>:<div className="stage">第 {t.hand} 手　·　{t.vote?'全下 · 选择发牌次数':t.second?'发两次':t.turn?['翻牌前','翻牌','转牌','河牌'][t.street]:'本手结束'}{t.turn>0&&t.target>0?' · 现注 '+format(t.target):''}</div>}
+        {t.sevenTwo?<button className="bounty" onClick={()=>setPanel('log')}>异色 7–2 · {t.sevenTwo.count} × 50 · +{t.sevenTwo.total}</button>:<div className={'stage'+(t.hand>=100||t.target>=10000?' concise':'')}>
+          <span className="hand-no" aria-label={'第 '+t.hand+' 手'}>{t.hand}</span>
+          <span>{t.vote?'全下 · 选发牌次数':t.second?'发两次':t.turn?['翻牌前','翻牌','转牌','河牌'][t.street]:'本手结束'}</span>
+          {t.turn>0&&t.target>0&&<span>现注 {format(t.target)}</span>}
+        </div>}
         <div className="pot"><Coins size={19}/>底池 <b>{format(t.pot)}</b></div>
-        <div className="board">{[0,1,2,3,4].map(i=><PlayingCard key={t.hand+'-'+i+'-'+(t.board[i]?.rank||0)} card={t.board[i]}/>)}</div>
+        <div className="board">{[0,1,2,3,4].map(i=><PlayingCard key={deal+'-'+i+'-'+(t.board[i]?.rank||0)} card={t.board[i]}/>)}</div>
         {t.second&&<><div className="board"><>{t.second.map((c,i)=><PlayingCard key={i} card={c}/>)}</></div>
           <button className="run-result" onClick={openResult}>{t.runResults?.map(line=><span key={line}>{line}</span>)}</button></>}
         {t.second?null:t.vote?<div className="target">双方同意才发两次 · {seconds} 秒</div>:!t.turn?<button className="result" onClick={openResult}><Trophy size={16}/><span>{finished?winners.length===1?winners[0].seatNo+' 号获胜'+(winners[0].handName?' · '+winners[0].handName:''):winners.length+' 人分得底池':t.result.join('，')}</span></button>:
@@ -375,8 +354,8 @@ export function TableScreen({t,send,busy,offline,reconnect,home,help,toast}:Prop
       </div>}
     </section>
     <section className="console">
-      <div className="mine-info">
-        <strong>我 · {me.seatNo} 号位</strong>
+      <div className={'mine-info'+(me.chips>=100000||me.paid>=100000?' concise':'')}>
+        <strong>我 · {me.seatNo} 号<span>位</span></strong>
         <span>筹码 {format(me.chips)}</span>
         {me.playing&&<span>已投 {format(me.paid)}</span>}
         {me.playing&&!me.folded&&me.handName&&<b>{me.handName}</b>}
@@ -394,8 +373,11 @@ export function TableScreen({t,send,busy,offline,reconnect,home,help,toast}:Prop
         <button className="btn primary" disabled={busy||offline} onClick={()=>send({type:'runVote',twice:true})}>发两次 · {seconds} 秒</button>
       </div>:<div className="waiting">{t.vote.sent?'已同意，等待对方':'等待两家选择'} · {seconds} 秒</div>):l?<div className="actions">
         <button className="btn fold" disabled={busy||offline} onClick={()=>send({type:'fold'})}>弃牌</button>
-        <button className="btn secondary" disabled={busy||offline} onClick={()=>send({type:'call'})}>{l.call?(l.call===me.chips?'全下跟注':'跟注'):'过牌'}{l.call>0&&<small>{format(l.call)}</small>}</button>
-        <button className="btn primary raise-open" disabled={!l.canRaise||busy||offline} onClick={()=>setPanel('raise')}>{l.locked?'不可再加':l.min===l.max&&l.canRaise&&l.allIn?'全下':t.target?'加注':'下注'}{l.canRaise&&<small>{l.min===l.max?'':'最低 '}{format(l.min)}</small>}</button>
+        <button className={'btn secondary'+(l.call>=10000||l.call===me.chips?' large-amount':'')} disabled={busy||offline} onClick={()=>send({type:'call'})}>{l.call?(l.call===me.chips?'全下跟注':'跟注'):'过牌'}{l.call>0&&<small>{format(l.call)}</small>}</button>
+        <button className="btn primary raise-open" disabled={!l.canRaise||busy||offline} onClick={()=>{setStart(0);setPanel('raise')}}>
+          {l.locked?'不可再加':l.min===l.max&&l.canRaise&&l.allIn?'全下':l.canRaise&&l.min>=10000?(t.target?'最低加到':'最低下注'):t.target?'加注':'下注'}
+          {l.canRaise&&<small>{l.min===l.max||l.min>=10000?'':'最低 '}{format(l.min)}</small>}
+        </button>
       </div>:!t.turn&&!first&&!reset&&t.timedRounds&&ready?
         t.me===(t.starter??t.button)?<button className="btn primary deal-next" disabled={busy||offline} onClick={()=>send({type:'deal'})}>
           <Spade size={19} fill="currentColor"/>发下一手 <small>{nextText}</small>
@@ -426,18 +408,18 @@ export function TableScreen({t,send,busy,offline,reconnect,home,help,toast}:Prop
       </div>
     </Sheet>}
     {panel==='hand'&&me.cards.length>0&&<Sheet title={me.seatNo+' 号位 · 我的底牌'} close={close}>
-      <button className="zoom-hand" onClick={close} aria-label="收起底牌"><Pair key={t.hand} p={me}/></button>
+      <button className="zoom-hand" onClick={close} aria-label="收起底牌"><Pair key={deal} p={me}/></button>
       <p className="zoom-caption">{me.folded?'已弃牌':me.handName||'等待公共牌'}{active?' · 轮到你了，剩余 '+seconds+' 秒':''}</p>
     </Sheet>}
     {(panel==='chat'||panel==='log')&&<Chat history={panel==='log'} t={t} send={send} busy={busy} close={close}/>}
-    {panel==='raise'&&l&&<Raise key={t.step} t={t} start={start} close={close} send={send} busy={busy}/>}
+    {panel==='raise'&&l&&<Raise key={t.step} t={t} start={start} close={close} send={send} busy={busy||offline}/>}
     {panel==='options'&&<Sheet title="牌桌管理" close={close}>
       <People t={t} send={send} busy={busy||offline} close={close}/>
       <div className="menu">
         {host&&<button disabled={busy||!!t.turn||offline} onClick={async()=>{if(await send({type:'schedule',timedRounds:!t.timedRounds}))close()}}><History/>{t.turn?'手牌结束后可切换发牌方式':t.timedRounds?'关闭自动发牌，改由房主发牌':'开启庄家发牌和 15 秒倒计时'}</button>}
         <button onClick={()=>{close();help()}}><BookOpen/>玩法说明</button>
         <button onClick={home}><House/>回首页并保留座位</button>
-        <button disabled={busy||!!t.turn} onClick={()=>exit?send({type:'leave'}):setExit(true)}><LogOut/>{t.turn?'本手结束后可离桌':exit?'确认离桌并放弃本场筹码':'离开牌桌'}</button>
+        <button disabled={busy||offline||!!t.turn} onClick={()=>exit?send({type:'leave'}):setExitDeal(deal)}><LogOut/>{t.turn?'本手结束后可离桌':exit?'确认离桌并放弃本场筹码':'离开牌桌'}</button>
       </div>
     </Sheet>}
   </main>
