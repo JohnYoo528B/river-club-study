@@ -1,0 +1,9 @@
+River Club Study
+The evaluator in lib/evaluator.mjs is adapted from src/evaluator.js in
+1095071913/maozi-poker-strat, release branch, under the Apache License 2.0.
+https://github.com/1095071913/maozi-poker-strat
+Changes include native module exports and removal of optional highlighting.
+See licenses/Apache-2.0.txt for the upstream license.
+The original source, any prior grants, the framework starter and third-party
+packages retain their respective licenses. The personal study license only
+applies to material the project rights holder is entitled to license.
