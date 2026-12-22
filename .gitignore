@@ -38,3 +38,8 @@ wrangler.*.json*
 **/screenshots/
 **/recordings/
 **/data/
+__pycache__/
+*.py[cod]
+.venv/
+playwright-report/
+test-results/
