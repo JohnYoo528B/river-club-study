@@ -25,6 +25,43 @@
 .sheet .tabs button{min-height:42px}
 .tabs .jump-new{color:#0f382c;background:#c3f4d8;font-size:14px;font-weight:700}
 .chat-scroll .lines:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.score-list:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.score-list{overscroll-behavior:contain;position:relative}
+.srow [role=cell]{white-space:nowrap}
+.srow [role=rowheader]{overflow-wrap:anywhere}
+.score-list.detailed{max-height:clamp(145px,35dvh,340px);scroll-padding-block:5px}
+.score-list.detailed .srow:first-child{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;white-space:nowrap
+}
+.score-list.detailed .srow:not(:first-child){
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;padding:12px 0;line-height:1.3;
+  text-align:left;align-items:center;font-size:14px
+}
+.detailed .srow [role=rowheader]{grid-column:1/3;font-weight:750;font-size:15px}
+.detailed .srow b{grid-column:3;grid-row:1;text-align:right}
+.detailed .srow span:last-of-type{text-align:right}
+.detailed .srow [role=cell]::before{
+  display:block;content:attr(data-label);color:var(--muted);font-size:12px;font-weight:500;margin-bottom:2px
+}
+.people b svg{vertical-align:middle;margin-right:4px}
+.measure input{min-width:0;flex:1;width:auto;padding-inline:0}
+.measure button{width:clamp(44px,12vw,65px);flex:none}
+.measure.long-number input{font-size:clamp(18px,5.4vw,26px)}
+@media(max-width:440px){
+  .people>div{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:3px 8px}
+  .people .avatar{width:28px;grid-row:1/3}
+  .people b{grid-column:2/4;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+  .people strong{grid-area:2/2;margin-left:0;white-space:nowrap}
+  .people span{grid-area:2/3;font-size:12px}
+  .people button{grid-area:1/4/3/5}
+}
+@media(max-width:365px){
+  .sheet .rules .chips{--size:11.55vw;gap:2px}
+  .score-list.detailed .srow:not(:first-child),.score-list .srow{font-size:13px}
+  .measure{gap:6px}
+  .measure input{font-size:25px}
+  .smiles{gap:4px}
+}
 .sheet .inviteTitle{min-width:0}
 .welcome{width:56%}
 .welcome p{line-height:1.45}

@@ -89,7 +89,7 @@ function Raise({t,send,close,busy,start}:{t:View,send:Send,close:()=>void,busy:b
   function change(v:number){const n=Math.max(0,v);set(n);setRaw(n?String(n):'')}
   return <Sheet title={t.target?'加注到':'下注'} close={close}>
     <div className="raise">
-      <div className="measure"><button aria-label="减 5" disabled={amount<=l.min} onClick={()=>change(at(index(amount)-1))}>−5</button>
+    <div className={'measure'+(raw.length>=7?' long-number':'')}><button aria-label="减 5" disabled={amount<=l.min} onClick={()=>change(at(index(amount)-1))}>−5</button>
       <input aria-label="本轮总额" inputMode="numeric" value={raw} placeholder={String(l.min)} onFocus={e=>e.target.select()} onChange={e=>{const v=e.target.value;if(/^\d{0,8}$/.test(v))change(Number(v));else change(0)}}/>
       <button aria-label="加 5 点" disabled={amount>=l.max} onClick={()=>change(amount<l.min?l.min:at(index(amount)+1))}>+5</button></div>
       <p aria-live="polite">{l.shortOnly?'不足完整加注，只能全下到 '+format(l.max):<>最低{t.target?'加到':'下注'} <b>{format(l.min)}</b> · 最高 {format(l.max)}{!valid?' · 按 5 递增':''}</>}</p>
@@ -196,6 +196,8 @@ function Scores({t,send,busy,close}:SheetProps){
   const intent={refillSeq:t.refillSeq,handId:t.hand,during:!!t.turn};
   const n=Number(raw);
   const rows=(prev?t.previous:t.scores)??[];
+  const detailed=rows.some(p=>[p.added,p.returned??0,p.stack,p.delta].some(v=>String(v).length>5)
+    ||p.delta>=10000||[...p.name].length>6);
   const queued=t.queuedReturn||t.queuedRefill;
   const kind=t.queuedReturn?'退码':'补码';
   const balance=t.seats.find(p=>p.id===t.me)!.chips;
@@ -206,9 +208,17 @@ function Scores({t,send,busy,close}:SheetProps){
       <p>{prev?'上一场记录':t.turn?'本手进行中，变动统计到上一手':'已计入刚结束的一手'} · 每人初始 5,000</p>
       <p className="score-notice">仅供算法验证，负码不产生债务，严禁以记录收付款。<a href="/notice.html" rel="noopener noreferrer" target="_blank">查看声明</a></p>
       {!prev&&t.partial&&<p>旧房间缺少升级前的离桌记录，仅供参考。</p>}
-      <div className="score-list">
-        <div className="srow"><span>玩家</span><span>补码</span><span>退码</span><span>余额</span><span>净变动</span></div>
-        {rows.map(p=><div className={'srow'+(!prev&&p.id===t.me?' mine':'')} key={p.id}><span>{p.name}{p.left?'（离桌）':''}</span><span>{p.added}</span><span>{p.returned??0}</span><span>{p.stack}</span><b>{p.delta>0?'+':''}{p.delta}</b></div>)}
+      <div className={'score-list'+(detailed?' detailed':'')} role="table" aria-label={prev?'上一场虚拟筹码':'当前场虚拟筹码'} tabIndex={0}>
+        <div className="srow" role="row">
+          {['玩家','补码','退码','余额','净变动'].map(label=><span role="columnheader" key={label}>{label}</span>)}
+        </div>
+        {rows.map(p=><div className={'srow'+(!prev&&p.id===t.me?' mine':'')} key={p.id} role="row">
+          <span role="rowheader">{p.name}{p.left?'（离桌）':''}</span>
+          <span role="cell" data-label="补码">{p.added}</span>
+          <span role="cell" data-label="退码">{p.returned??0}</span>
+          <span role="cell" data-label="余额">{p.stack}</span>
+          <b role="cell" data-label="净变动">{p.delta>0?'+':''}{p.delta}</b>
+        </div>)}
       </div>
       {!prev&&(queued?<><p>本手结算后{kind} {format(queued)}，结算前可取消。</p>
         <button className="btn secondary" disabled={busy} onClick={()=>send({type:t.queuedReturn?'cancelReturn':'cancelRefill',...intent})}>取消{kind}</button></>:<>
@@ -240,7 +250,7 @@ function People({t,send,busy,close}:SheetProps){
     </div>
   }
   return <div className="people">{t.seats.map(p=><div key={p.id}>
-    <Avatar i={p.icon}/><b>{p.seatNo} · {p.name}{p.id===t.me?'（我）':''}</b>{t.host===p.id&&<Crown size={16}/>}
+    <Avatar i={p.icon}/><b>{t.host===p.id&&<Crown size={16} aria-label="房主"/>}{p.seatNo} · {p.name}{p.id===t.me?'（我）':''}</b>
     <strong>{format(p.chips)}</strong><span>{p.online?'在线':'离线'}</span>
     {host&&p.id!==t.me&&(p.pendingKick?
       <button disabled={busy} onClick={()=>send({type:'cancelKick',id:p.id,kickSeq:p.kickSeq,handId:t.hand,during:!!t.turn})}>取消移除</button>:
