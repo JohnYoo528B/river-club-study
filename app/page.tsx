@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { BookOpen, Dices, UsersRound, CirclePlus, Hash, Coins, X, Spade, LoaderCircle, ChevronLeft } from "lucide-react";
 import type { View, Input } from "@/lib/game";
+import { observe, type Observation } from "@/lib/countdown";
 import {Sheet} from './sheet';
 import {Avatar, TableScreen, Chips} from "./table";
 
@@ -60,7 +61,7 @@ export default function Page(){
   const [state,setState]=useState<(View&{instant?:boolean})|null>(null);
   const [session,setSession]=useState<Session|null>(null);
   const ref=useRef<Session|null>(null);
-  const rev=useRef(0);
+  const latest=useRef<Observation|undefined>(undefined);
   const lastSync=useRef(0);
   const guard=useRef(false);
   const initialized=useRef(false);
@@ -72,18 +73,20 @@ export default function Page(){
   },[]);
   const update=useCallback((reply:Reply|null,who:Session,recovery=false)=>{
     if(ref.current!==who)return;
-    setOffline(false);
     const at=performance.now();
+    const observation=reply&&observe(latest.current,reply.v,at,reply.table);
+    if(reply&&!observation)return;
+    setOffline(false);
     const instant=recovery||document.hidden||(lastSync.current>0&&at-lastSync.current>4600);
     lastSync.current=at;
-    if(!reply||reply.v<rev.current)return;
-    rev.current=reply.v;
-    setState({...reply.table,instant});
+    if(!reply||!observation)return;
+    latest.current=observation;
+    setState({...reply.table,now:observation.now,instant});
   },[]);
   const home=useCallback((forget=false)=>{
     const c=ref.current?.code;
     if(c&&forget){save('seat.'+c,''); if(read('recent')===c)save('recent','')}
-    ref.current=null; rev.current=0;lastSync.current=0;setState(null);setSession(null);setCode('');setMode('home');
+    ref.current=null;latest.current=undefined;lastSync.current=0;setState(null);setSession(null);setCode('');setMode('home');
     setRecent(read('recent'));setOffline(false);useUrl();
   },[]);
   async function enter(join:boolean,room=code,restore=false){
@@ -99,7 +102,7 @@ export default function Page(){
       const next={code:t.code,key};
       save('seat.'+t.code,key);save('recent',t.code);save('name',p.name);save('icon',String(p.icon));setName(p.name);setIcon(p.icon);
       save('pending.'+t.code,'');
-      ref.current=next;rev.current=0;setSession(next);update(reply,next,restore);useUrl(t.code);
+      ref.current=next;latest.current=undefined;setSession(next);update(reply,next,restore);useUrl(t.code);
     }catch(e){
       if(e instanceof ApiError&&e.expired){
         save('pending.'+room,'');
@@ -126,7 +129,7 @@ export default function Page(){
       clearTimeout(timer);
       requesting=true;
       try{
-        const reply=await once({...session,type:'poll',since:force?undefined:rev.current},failures?5500:3400);
+        const reply=await once({...session,type:'poll',since:force?undefined:latest.current?.v},failures?5500:3400);
         if(!stopped&&current===generation){update(reply,session,force||failures>0);failures=0}
       }catch(e){
         if(stopped||current!==generation)return;
@@ -159,7 +162,7 @@ export default function Page(){
     if(!session||!nextAt||!serverTime)return;
     const timer=setTimeout(async()=>{
       if(document.hidden||ref.current!==session)return;
-      try{update(await api({...session,type:'poll',since:rev.current},6200),session)}
+      try{update(await api({...session,type:'poll',since:latest.current?.v},6200),session)}
       catch{/* the next regular poll will handle reconnects */}
     },Math.max(0,nextAt-serverTime+15));
     return ()=>clearTimeout(timer);
