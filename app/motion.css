@@ -1,29 +1,32 @@
-/* Motion is short and event-driven. Controls never wait for an animation to end. */
+/* Entry transitions only run on insertion. Toggling motion preferences must not replay them. */
 :root{--enter:cubic-bezier(.2,.78,.24,1);--leave:cubic-bezier(.42,0,.8,.45)}
-@keyframes intro{from{transform:translate3d(0,8px,0) scale(.984);opacity:.1}to{transform:none;opacity:1}}
-@keyframes settle-in{from{transform:translate3d(0,5px,0);opacity:.32}to{transform:none;opacity:1}}
-@keyframes veil{from{opacity:0}to{opacity:1}}
-@keyframes veil-out{from{opacity:1}to{opacity:0}}
-@keyframes sheet-in{from{transform:translate3d(0,var(--slide,18px),0);opacity:.45}to{transform:none;opacity:1}}
-@keyframes sheet-out{from{transform:none;opacity:1}to{transform:translate3d(0,12px,0);opacity:.3}}
-@keyframes note-in{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
-@keyframes avatar-in{from{opacity:.45;transform:scale(.87)}to{opacity:1;transform:none}}
-
 @media(prefers-reduced-motion:no-preference){
   button:active:not(:disabled){transition-duration:75ms}
-  .entry,.from-lobby>.console{animation:settle-in 210ms var(--enter) backwards}
-  .entry .avatar{animation:avatar-in 180ms var(--enter)}
-  .from-lobby>.bar{animation:veil 170ms var(--enter)}
-  .from-lobby>.arena{animation:veil 220ms var(--enter)}
-  .shade{animation:veil 155ms var(--enter) backwards}
-  .shade>.sheet{animation:sheet-in 228ms var(--enter) backwards}
-  .shade.leaving{animation:veil-out 140ms var(--leave) forwards}
-  .shade.leaving>.sheet{animation:sheet-out 140ms var(--leave) forwards;pointer-events:none}
-  .sheet .lines,.sheet .confirm-action{animation:settle-in 155ms var(--enter)}
-  .toast,.disconnected{animation:note-in 180ms var(--enter)}
-  .activity .show-hand,.chat i{animation:veil 160ms var(--enter)}
+  .hero{transition:opacity 320ms var(--enter),transform 380ms var(--enter)}
+  .entry,.from-lobby>.console{transition:opacity 210ms var(--enter),transform 210ms var(--enter)}
+  .entry .avatar{transition:opacity 180ms var(--enter),transform 180ms var(--enter)}
+  .from-lobby>.bar{transition:opacity 170ms var(--enter)}
+  .from-lobby>.arena{transition:opacity 220ms var(--enter)}
+  .shade{transition:opacity 155ms var(--enter)}
+  .shade>.sheet{transition:transform 228ms var(--enter),opacity 228ms var(--enter)}
+  .shade.leaving{opacity:0;transition:opacity 140ms var(--leave)}
+  .shade.leaving>.sheet{
+    transform:translate3d(0,12px,0);opacity:.3;pointer-events:none;
+    transition:transform 140ms var(--leave),opacity 140ms var(--leave)
+  }
+  .sheet .lines,.sheet .confirm-action{transition:opacity 155ms var(--enter),transform 155ms var(--enter)}
+  .toast,.disconnected{transition:opacity 180ms var(--enter),transform 180ms var(--enter)}
+  .activity .show-hand,.chat i,.tabs .jump-new{transition:opacity 160ms var(--enter)}
   .seat .seat-head,.seat .plate{transition:opacity .15s ease-out}
   .seat .identity i,.turn-now{transition:color .14s,background-color .16s}
+  @starting-style{
+    .hero{transform:translate3d(0,8px,0) scale(.984);opacity:.1}
+    .entry,.from-lobby>.console,.sheet .lines,.sheet .confirm-action{transform:translate3d(0,5px,0);opacity:.32}
+    .entry .avatar{transform:scale(.87);opacity:.45}
+    .from-lobby>.bar,.from-lobby>.arena,.shade,.activity .show-hand,.chat i,.tabs .jump-new{opacity:0}
+    .shade>.sheet{transform:translate3d(0,var(--slide,18px),0);opacity:.45}
+    .toast,.disconnected{opacity:0;transform:translate(-50%,6px)}
+  }
 }
 @media(max-width:680px){.sheet{--slide:min(9dvh,46px)}}
 .sheet:focus{outline:none}

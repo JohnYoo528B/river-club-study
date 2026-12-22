@@ -23,11 +23,7 @@
 .mine-info{min-width:0;overflow-wrap:anywhere}
 .plate b{max-width:100%;white-space:nowrap;letter-spacing:-.015em}
 .sheet .tabs button{min-height:42px}
-.chat-scroll{position:relative}
-.chat-scroll .jump-new{
-  position:absolute;right:8px;bottom:4px;color:#0f382c;background:#c3f4d8;
-  box-shadow:0 4px 14px #00161275;padding:8px 14px;font-size:14px;border-radius:24px;font-weight:700
-}
+.tabs .jump-new{color:#0f382c;background:#c3f4d8;font-size:14px;font-weight:700}
 .chat-scroll .lines:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .sheet .inviteTitle{min-width:0}
 .welcome{width:56%}
