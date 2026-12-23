@@ -17,9 +17,6 @@
 }
 .board{gap:clamp(3px,1.1cqw,6px)}
 .card:not(.empty){font-variant-numeric:lining-nums}
-.console .chips:has(>span){opacity:.78}
-.console .chips:has(>button){opacity:1}
-.console .chips .chip,.sheet .chips .chip{flex:none}
 .mine-info{min-width:0;overflow-wrap:anywhere}
 .plate b{max-width:100%;white-space:nowrap;letter-spacing:-.015em}
 .sheet .tabs button{min-height:42px}
@@ -56,7 +53,6 @@
   .people button{grid-area:1/4/3/5}
 }
 @media(max-width:365px){
-  .sheet .rules .chips{--size:11.55vw;gap:2px}
   .score-list.detailed .srow:not(:first-child),.score-list .srow{font-size:13px}
   .measure{gap:6px}
   .measure input{font-size:25px}
@@ -89,8 +85,6 @@
   .play .bar{padding-top:3px}
   .play .console{gap:6px;padding-bottom:0}
   .play .arena{--near:13.6%;--side:30%}
-  .play .chips{--size:min(11.7vw,37px)}
-  .play .sheet .chips{--size:min(11.8vw,39px)}
   .landing .hero{max-height:18svh}
   .landing .lobby{gap:10px;padding-top:0}
   .landing .bar{padding-top:6px;padding-bottom:4px}
@@ -128,8 +122,6 @@
   .play .activity .points-open{flex:1}
   .play .activity .preview{display:none}
   .play .activity .show-hand{margin-right:0}
-  .play .console .chips{--size:min(4.65vw,43px);gap:3px}
-  .play .console .chip span{font-size:clamp(9px,1.4vw,13px)}
   .play .console .btn,.play .waiting{min-height:50px;font-size:15px}
   .play .actions{grid-template-columns:.85fr 1fr 1.2fr;gap:6px}
   .play .actions .btn,.play .run-actions .btn{display:flex;flex-direction:column;padding:5px 2px;line-height:1.18;gap:3px}
@@ -142,10 +134,8 @@
   .play .sheetbar,.landing .sheetbar{height:48px}
   .shade{align-items:center;justify-content:center;padding:6px}
   .sheet{width:min(92vw,470px);border-radius:22px;max-height:calc(100dvh - 12px);padding-inline:16px}
-  .sheet .chips{--size:min(11.8vw,44px)}
   .sheet .lines{max-height:35dvh}
   .sheet .zoom-hand{--card:min(24vh,100px)}
-  .sheet .rules .chips{--size:40px}
   .landing .bar{padding:6px 14px}
   .landing .lobby{flex-direction:row;gap:3vw;max-width:890px;width:94%;padding:4px 0 8px}
   .landing .poster{width:37%;flex:none}
@@ -163,7 +153,6 @@
   .play .activity .quiet{font-size:12px;padding-inline:5px}
   .play .activity:has(.show-hand) .points-open{font-size:0}
   .play .activity:has(.show-hand) .points-open::before{content:"筹码";font-size:13px}
-  .play .console .chips{--size:min(4.62vw,31px)}
   .play .mine-info{font-size:12px}
   .play .seat-notes .role{padding-inline:2px}
   .play .seat-notes em{font-size:11px}

@@ -13,7 +13,6 @@ function animateTable(root:HTMLElement,events:Cue[],run:Run){
   const layer=root.querySelector<HTMLElement>('.flight-layer')
   if(!layer)return
   const seat=(id:number)=>root.querySelector<HTMLElement>('[data-player="'+id+'"]')
-  const pot=root.querySelector('.pot svg')
   // Capture geometry before appending any sprites. A timer or a chat poll reads no layout.
   const box=layer.getBoundingClientRect()
   if(!box.width||!box.height)return
@@ -26,31 +25,12 @@ function animateTable(root:HTMLElement,events:Cue[],run:Run){
   const positions=dealer?.order.map(id=>Array.from(seat(id)?.querySelectorAll('.seat-head .pair > *')??[],el=>({
     el,point:center(el),w:(el as HTMLElement).offsetWidth,h:(el as HTMLElement).offsetHeight
   })))
-  const transfers=new Map<number,Point>()
-  for(const e of events){
-    const ids=e.kind==='pay'?[e.id]:e.kind==='finish'&&e.winners.length<=2?e.winners:[]
-    for(const id of ids){
-      const el=seat(id)?.querySelector('.plate b')
-      if(el)transfers.set(id,center(el))
-    }
-  }
-  const pool=transfers.size&&pot?center(pot):null
   const point=(p:Point)=>'translate3d('+p.x+'px,'+p.y+'px,0) translate(-50%,-50%)'
   const sprite=(classes:string)=>{
     const node=document.createElement('i')
     node.className=classes
     layer.appendChild(node)
     return node
-  }
-  function disc(a:Point,b:Point,delay:number){
-    const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2-10}
-    run(sprite('flow-chip'),'token',[
-      {transform:point(a)+' scale(.65)',opacity:0},
-      {opacity:.98,offset:.16},
-      {transform:point(mid)+' scale(1)',offset:.5},
-      {opacity:.94,offset:.84},
-      {transform:point(b)+' scale(.55)',opacity:0}
-    ],240,delay,glide,true)
   }
   const rise=(el:Element|null,id:string,y=4,ms=187,delay=0)=>
     run(el,id,[{opacity:.46,transform:'translate3d(0,'+y+'px,0)'},{opacity:1,transform:'none'}],ms,delay)
@@ -117,11 +97,10 @@ function animateTable(root:HTMLElement,events:Cue[],run:Run){
         rise(seat(e.id)?.querySelector('.plate')??null,'join')
         break
       case 'pay':{
-        const start=transfers.get(e.id)
-        if(pool&&start)disc(start,pool,0)
+        rise(seat(e.id)?.querySelector('.plate b')??null,'balance',2,150)
         if(!revealing)run(root.querySelector('.pot b'),'pool',[
           {transform:'scale(1)'},{transform:'scale(1.075)',offset:.35},{transform:'scale(1)'}
-        ],180,130)
+        ],180)
         break
       }
       case 'turn':{
@@ -142,7 +121,6 @@ function animateTable(root:HTMLElement,events:Cue[],run:Run){
   if(finish){
     // The numbers, buttons and all deadlines are already live. Only decorate the new result.
     const delay=Math.max(0,endOfCards-95)
-    if(pool)for(const dest of transfers.values())disc(pool,dest,delay)
     rise(root.querySelector('.win-banner'),'result',6,255,delay)
     rise(root.querySelector('.result, .run-result'),'result',3,204,delay)
   }

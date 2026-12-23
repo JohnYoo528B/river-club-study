@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './motion.css';
 import './responsive.css';
+import './controls.css';
 export const metadata:Metadata={
   title:'河岸牌桌 · 开源研究版',
   description:'数学、前端设计与多端同步研究示例。演示严禁任何形式的赌博，虚拟筹码不可兑换。',

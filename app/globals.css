@@ -26,7 +26,7 @@ button svg{stroke-width:1.9}html{scrollbar-color:#527768 #10352e}
 .slogan:before,.slogan:after{content:"";width:40px;height:1px;background:#ffda7080}
 .entry{width:min(38%,408px);display:flex;flex-direction:column;gap:14px;flex-shrink:0}
 .spec{display:flex;align-items:center;justify-content:space-around;gap:5px;font-size:15px;font-weight:500;color:#e5f3db;padding:0 0 20px;border-bottom:1px solid var(--line);margin-bottom:5px}
-.spec span,.inviteTitle,.activity,.pot,.measure,.chips,.post,.tabs,.sheetbar,.quick,.invitation label{display:flex;align-items:center}
+.spec span,.inviteTitle,.activity,.pot,.measure,.post,.tabs,.sheetbar,.quick,.invitation label{display:flex;align-items:center}
 .spec span{gap:7px}.spec b{height:14px;width:1px;background:var(--line)}.spec svg{color:var(--gold);width:18px;height:18px}
 .nameLabel{margin:2px 0 -5px 2px;display:flex;justify-content:space-between;align-items:center;color:#d0e1cf;font-weight:600;font-size:14px}
 .field{display:flex;align-items:center;gap:14px;border-radius:17px;padding:8px 10px 8px 13px;height:65px;border:1px solid #c7fcd256;background:#06261fe0;box-shadow:0 3px 4px #00120e19 inset;color:#fff9e4}
@@ -96,10 +96,6 @@ body:has(.play){background:#041e1a}
 .activity{gap:9px}.preview{flex:1;text-align:left;font-size:14px;display:block;line-height:38px;padding:0 14px;background:#021f1cb3;border:1px solid var(--line);border-radius:28px;color:#c0d8ce}
 .preview b,.people svg:not(.avatar){color:var(--gold)}.activity .round{width:40px;height:40px;min-height:40px}
 .chat{position:relative}.chat i{width:9px;height:9px;border-radius:50%;background:#ff8469;position:absolute;top:2px;right:0}
-.chips{justify-content:space-between;gap:5px;--size:clamp(40px,min(12.5vw,6.4vh),58px)}
-.chip{width:var(--size);height:var(--size);border-radius:50%;display:grid;place-items:center;background:repeating-conic-gradient(from -10deg,#fff4db 0deg 19deg,var(--chip) 19deg 45deg);box-shadow:0 2px 0 #0b2925a6,0 3px 0 var(--chip),0 5px 6px #041d1980,inset 0 0 0 1px #fffa}
-.chip span{border:1.5px solid #ffefbead;background:radial-gradient(circle,#ffffff18,transparent),var(--chip);width:81%;height:81%;border-radius:50%;box-shadow:0 0 0 1.7px var(--chip);display:grid;place-content:center;color:#fff;text-shadow:0 1px 2px #10241f9e;font-size:clamp(12px,calc(var(--size)*.295),16px);font-weight:850;letter-spacing:-.035em;font-family:"Arial Narrow","Avenir Next",sans-serif}
-.console .chips{margin:1px auto 5px;width:100%}.chips button:active:not(:disabled){transform:translateY(-3px)}
 .actions{display:grid;grid-template-columns:.9fr 1.3fr 1fr;gap:10px}
 .console .btn,.waiting{min-height:54px}.actions .btn{font-size:17px;letter-spacing:0;gap:5px}.actions small{font-size:15px}
 .fold{background:#802e304d;color:#ffb7ab;border-color:#ff998361}
@@ -110,7 +106,7 @@ body:has(.play){background:#041e1a}
 
 .sheetbar{position:sticky;top:0;z-index:1;background:#123e34;justify-content:space-between;height:72px}
 .sheetbar h2{font-size:21px;letter-spacing:.035em}.sheetbar .round{border-color:transparent;background:#ffffff0a}
-.rules h3{font-size:17px;color:var(--gold);margin-bottom:7px}.rules p{font-size:16px;line-height:1.7;color:#d7e8da;margin-bottom:23px}.rules .chips{margin-bottom:22px}
+.rules h3{font-size:17px;color:var(--gold);margin-bottom:7px}.rules p{font-size:16px;line-height:1.7;color:#d7e8da;margin-bottom:23px}
 .invitation{text-align:center}.invitation b{display:block;font-size:clamp(28px,8vw,38px);letter-spacing:.12em;color:var(--gold);padding:7px 0 18px}
 .invitation p,.raise p{font-size:15px;line-height:1.6;color:#c9ded1}
 .invitation label,.post input,.measure{background:#031f1bc9;border:1px solid #bbdfcd40;border-radius:14px;padding:12px 15px;gap:9px;color:#d0e8dd}
@@ -118,7 +114,7 @@ body:has(.play){background:#041e1a}
 .measure{justify-content:space-between;padding:8px}.measure button{width:66px;min-height:44px;font-weight:600;color:var(--gold)}
 .measure input{width:50%;text-align:center;font-weight:800;font-size:29px}
 .raise p{text-align:center;margin:12px 0 2px}.raise input[type=range]{width:100%;margin:0;height:38px;accent-color:var(--gold)}
-.raise .chips{margin:12px 0 24px}.quick,.tabs{gap:9px;margin:4px 0 18px}.quick button,.tabs button{flex:1;font-size:15px;border-radius:14px;padding:10px 0;background:#ffffff10}
+.quick,.tabs{gap:9px;margin:4px 0 18px}.quick button,.tabs button{flex:1;font-size:15px;border-radius:14px;padding:10px 0;background:#ffffff10}
 .tabs .current,.quick button:hover{background:#ffdc7921;color:var(--gold)}
 .lines{height:min(45dvh,385px);overflow:auto;overscroll-behavior:contain;padding-right:5px;margin:6px 0 16px;overflow-wrap:anywhere}
 .lines p{font-size:16px;padding:9px 12px;margin-bottom:6px;line-height:1.5}.lines .event{font-size:14px;padding:5px 2px;color:#b1cdc0}
@@ -132,7 +128,7 @@ body:has(.play){background:#041e1a}
 @media(max-width:680px){
  .shade{align-items:flex-end;padding:0}
  .sheet{padding:0 18px calc(14px + var(--safe));max-height:94dvh;border-radius:25px 25px 0 0}
- .sheetbar{height:65px}.sheet .chips{--size:clamp(39px,12.3vw,56px)}
+ .sheetbar{height:65px}
  .play .bar{padding:9px 14px 4px}.play .bar .round,.activity .round{width:38px;height:38px;min-height:38px}
  .tableNo{font-size:15px}.invite{padding-inline:11px;gap:6px}
  .arena{--card:clamp(33px,10.8vw,55px)}
@@ -155,7 +151,7 @@ body:has(.play){background:#041e1a}
  .play{padding-bottom:max(9px,env(safe-area-inset-bottom))}
  .stage{line-height:1}.pot b{font-size:18px}
 }
-@media(max-width:360px){.chips{--size:40px}.actions .btn{font-size:15px}.actions{gap:5px}.smiles button{font-size:13px}}
+@media(max-width:360px){.actions .btn{font-size:15px}.actions{gap:5px}.smiles button{font-size:13px}}
 @media(min-width:681px) and (max-height:810px){
  .arena{--card:min(6vw,6.8vh)}.center{gap:5px}.welcome img{height:12vh}
  .console{gap:7px}
@@ -259,8 +255,6 @@ body:has(.play){background:#041e1a}
  .welcome img{display:none}
 }
 
-.chips,.sheet .chips{--size:min(12vw,6.1vh,56px);gap:3px}
-.chip span{font-size:clamp(11px,calc(var(--size)*.295),16px)}
 .run-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:10px}
 .actions .raise-open{gap:2px;flex-direction:column;line-height:1.1;padding:4px}
 .raise-open small{font-size:14px;line-height:1.1}

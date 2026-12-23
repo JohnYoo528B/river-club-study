@@ -318,13 +318,13 @@ function options(t:Table,s:Seat) {
   const opponent=t.seats.some(p=>p!==s&&able(p));
   if(!t.standardRaises){
     const max=t.target+below(cap-t.target),min=t.target+5;
-    return {call,min,max,canRaise:min<=max&&opponent,allIn:max===cap,locked:false,shortOnly:false};
+    return {call,full:min,min,max,canRaise:min<=max&&opponent,allIn:max===cap,locked:false,shortOnly:false};
   }
   // A player who has already acted must face a full raise, possibly from several short all-ins.
   const locked=s.acted>=0&&t.target-s.acted<t.minRaise;
   const full=t.target+t.minRaise;
   const canRaise=cap>t.target&&opponent&&!locked;
-  return {call,min:Math.min(full,cap),max:cap,canRaise,allIn:true,
+  return {call,full,min:Math.min(full,cap),max:cap,canRaise,allIn:true,
     locked:locked&&opponent&&cap>t.target,shortOnly:canRaise&&cap<full};
 }
 function play(t:Table,p:Seat,type:string,amount:number,now:number,auto=false){

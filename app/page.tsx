@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { BookOpen, Dices, UsersRound, CirclePlus, Hash, Coins, X, Spade, LoaderCircle, ChevronLeft } from "lucide-react";
+import { BookOpen, Dices, UsersRound, CirclePlus, Hash, Coins, X, Spade, LoaderCircle, ChevronLeft, ShieldAlert, ArrowUpRight } from "lucide-react";
 import type { View, Input } from "@/lib/game";
 import { observe, type Observation } from "@/lib/countdown";
 import {Sheet} from './sheet';
-import {Avatar, TableScreen, Chips} from "./table";
+import {Avatar, TableScreen} from "./table";
 
 const names=['栗子','橘子','花卷','可乐','鱼丸','麦芽','二饼','芝麻','泡芙','桃酥','麻薯','年糕','豆包','薄荷','团子','阿福'];
 function randomName(){return names[Math.floor(Math.random()*names.length)]+(Math.floor(Math.random()*90)+10)}
@@ -47,7 +47,45 @@ async function api(body:Input,delay=5000):Promise<Reply|null>{
   }
 }
 
+function RiskNotice({accept}:{accept:()=>void}){
+  const [declined,setDeclined]=useState(false);
+  const box=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    box.current?.focus({preventScroll:true});
+  },[declined]);
+  return <div className="shade risk-shade">
+    <section className="sheet risk" role="alertdialog" aria-modal="true" aria-labelledby="risk-title" aria-describedby="risk-info"
+      tabIndex={-1} ref={box} onKeyDown={e=>{
+        if(e.key==='Escape'){e.preventDefault();setDeclined(true)}
+        if(e.key==='Tab'){
+          const controls=box.current?.querySelectorAll<HTMLElement>('button,a');
+          if(!controls?.length)return;
+          const first=controls[0],last=controls[controls.length-1];
+          if((e.shiftKey&&(e.target===first||e.target===box.current))||(!e.shiftKey&&e.target===last)){
+            e.preventDefault();(e.shiftKey?last:first).focus();
+          }
+        }
+      }}>
+      <div className="risk-label"><ShieldAlert size={19}/> 使用前须知</div>
+      <h2 id="risk-title">{declined?'你尚未进入牌桌':'严禁任何形式的赌博'}</h2>
+      <div id="risk-info">
+        {declined?<p>已停止进入，不会创建、加入或恢复房间。你可以关闭此页，或重新阅读风险提示。</p>:<>
+          <p>本演示仅供成年人学习与研究。请勿组织、参与或协助线上、线下赌博。</p>
+          <p><b>筹码只用于模拟。</b>不得与钱款、红包或实物挂钩，禁止买卖、兑付和场外结算。</p>
+          <p>请使用虚构昵称，勿填写个人信息或公开分享房间链接。</p>
+        </>}
+      </div>
+      <a href="/notice.html" target="_blank" rel="noreferrer noopener">查看完整使用声明与数据说明 <ArrowUpRight size={16}/></a>
+      {declined?<button className="btn secondary" onClick={()=>setDeclined(false)}>重新查看风险提示</button>:<>
+        <button className="btn primary" onClick={accept}>我已满 18 岁，了解并同意</button>
+        <button className="decline" onClick={()=>setDeclined(true)}>暂不进入</button>
+      </>}
+    </section>
+  </div>
+}
+
 export default function Page(){
+  const [accepted,accept]=useState(false);
   const [name,setName]=useState('');
   const [icon,setIcon]=useState(0);
   const [code,setCode]=useState('');
@@ -90,7 +128,7 @@ export default function Page(){
     setRecent(read('recent'));setOffline(false);useUrl();
   },[]);
   async function enter(join:boolean,room=code,restore=false){
-    if(guard.current)return;
+    if(!accepted||guard.current)return;
     if(join&&!/^[2-9A-HJ-NP-Z]{8}$/.test(room))return toast('请输入 8 位房间号');
     guard.current=true;setBusy(true);
     const key=(join?(read('seat.'+room)||read('pending.'+room)):'')||token();
@@ -112,14 +150,14 @@ export default function Page(){
     }finally{guard.current=false;setBusy(false)}
   }
   useEffect(()=>{
-    if(initialized.current)return;initialized.current=true;
+    if(!accepted||initialized.current)return;initialized.current=true;
     setName(read('name')||randomName());setIcon(Number(read('icon')||'0')%8);setRecent(read('recent'));
     const r=(new URL(location.href).searchParams.get('r')||'').toUpperCase();
     if(/^[2-9A-HJ-NP-Z]{8}$/.test(r)){
       setMode('invite');setCode(r);
       if(read('seat.'+r))void enter(true,r,true);
     }
-  },[]);
+  },[accepted]);
   useEffect(()=>{
     if(!session)return;
     let stopped=false,requesting=false,failures=0,timer:ReturnType<typeof setTimeout>,generation=0;
@@ -187,7 +225,7 @@ export default function Page(){
   const join=mode!=='home';
   return <>
   {state?<TableScreen instant={!!state.instant} t={state} send={send} help={()=>setHelp(true)} home={()=>home()} busy={busy} offline={offline} reconnect={()=>syncNow.current()} toast={toast}/>:
-    <main className="landing">
+    <main className="landing" inert={!accepted} aria-hidden={!accepted}>
       <header className="bar">
         <div className="wordmark"><img width="35" height="35" src="/favicon.svg" alt=""/>River Club</div>
         <button className="quiet rule" onClick={()=>setHelp(true)}><BookOpen size={18}/>玩法说明</button>
@@ -224,16 +262,18 @@ export default function Page(){
       </div>
       <footer>开源研究版 · 仅限成年人参与测试</footer>
     </main>}
+    {!accepted&&<RiskNotice accept={()=>accept(true)}/>}
     {help&&<Sheet title="玩法说明" close={()=>setHelp(false)}>
       <article className="rules">
         <h3>本机学习与研究演示</h3><p>项目反对、不支持、不鼓励、不认可任何形式的赌博。禁止线上、线下赌博和一切变相兑付。仅限成年人测试。<a href="/notice.html" rel="noopener noreferrer" target="_blank">使用声明与数据说明</a></p>
         <h3>测试房间</h3><p>用虚构昵称创建牌桌。可以复制邀请链接在另一独立浏览器窗口测试。支持 2 至 8 人，建议 6–8 人。房主点击「开始发牌」，中途加入者从下一手开始。</p>
         <h3>固定座位与轮庄</h3><p>所有人从左上角的 1 号位开始顺时针排座。绿色「我」代表你的座位，点底牌可以放大。每手结束后，刚才的庄家可立即发下一手，其他人等 15 秒自动发牌。在线且有筹码的玩家少于两人时停等。房主可在两手之间通过牌桌管理切换为手动发牌。</p>
-        <h3>小盲 25，大盲 50</h3><p>翻牌前最低加到 100，翻牌后各轮首次下注至少 50。再加注至少增加上一次完整下注或加注的增量。从 50 加到 150 后，下一人最低加到 250。输入框填本轮总额，从最低额起按 5 递增。筹码不足可全下。已行动玩家面对不足一次完整加注的累计增量时，只能跟注或弃牌。</p>
+        <h3>小盲 25，大盲 50</h3><p>只下了盲注时最低加到 100，翻牌后每轮首次下注至少 50。输入的是自己本轮要到的总额，已投部分自动扣除。按钮上的「+」表示往输入框里累加，选好后再确认。</p>
+        <h3>跟注与加注</h3><p>跟注只补到当前最高注，余额不足时用剩余筹码全下。最低加注总额等于当前最高注加上本轮最近一次完整下注或加注的增量。大盲 50，有人加到 150，增量是 100。即使再有人跟到 150，下一人最低仍是 250。如果你已经投了 50，跟注只需再投 100，加到 250 则再投 200。底池大小不决定最低加注。</p>
+        <p>本演示从最低额起按 5 递增，允许全下时使用全部零头。已行动的人面对不足一次完整加注的累计增量时不能再加注。半池和一池按跟注后的底池计算，再从最低额起向下取到合法刻度。不可用或重复的快捷选项会置灰。</p>
         <h3>不同花色 7–2 独赢</h3><p>其余人弃牌或摊牌独赢都算。赢家自动亮牌，本手拿到牌的每位对手另付 50，弃牌也计入。分池不奖，有边池或发两次时须独赢全部底池，整手只奖一次。余额为负的玩家暂停入局，可补到正数从下一手参加，或结算离桌。其余玩家正常继续。</p>
         <h3>每人 5,000 虚拟筹码</h3><p>点「补码 / 退码 / 结算」可调整自己的虚拟筹码。参与本手时可预约并取消，本手结算后执行，余额不足则整笔取消。两手之间可退回全部，保留座位，补码后可继续。补退码不改变净输赢。筹码不可购买、提现或兑换。</p>
         <h3>移除玩家</h3><p>房主在「牌桌管理」可移除其他玩家。手牌进行中会等本手结算后再移除，在此之前可取消。离桌玩家的记录保留，仍可通过邀请链接重新加入。</p>
-        <Chips/>
         <h3>行动顺序与亮牌</h3><p>金色为当前行动位，蓝色为本轮下一位。加注后按新顺序更新。行动限时 60 秒，超时自动过牌，不能过牌时自动弃牌。弃牌后可以点「亮手牌」，确认后全桌都能看到两张底牌，本手内无法收回。亮牌不会重新入局，也不改变行动顺序。</p>
         <h3>全下发两次</h3><p>河牌前只剩两家争夺底池，至少一人全下，且双方无法继续下注时可选。双方在 15 秒内都同意才发两次，否则发一次。已翻公共牌保留，从同一副剩余牌依次补齐 A、B 两组。退回未跟注部分后，每个底池各分一半，余 1 归 A。每组独立比牌，平分余数从庄家左侧起顺时针分给赢家。</p><h3>从大到小</h3><p>从七张牌中选最强的五张。皇家同花顺、同花顺、四条、葫芦、同花、顺子、三条、两对、一对、高牌。同等牌力平分，部分玩家全下时自动拆分边池。</p>
         <h3>断线与离桌</h3><p>在原浏览器重新打开同一链接可恢复座位。房主离线满 60 秒后，其他人可在「牌桌管理」接任。房间最后一次写入后约 24 小时失效，过期记录分批清理。不要公开邀请链接或输入个人信息。</p>

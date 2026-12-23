@@ -1,19 +1,18 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookOpen, Check, Coins, Copy, Crown, History, House, Link2, LogOut, Menu, MessageCircle, Send, Share2, Spade, Trophy, UserPlus } from "lucide-react";
 import type { View, Card } from "@/lib/game";
 import { useTableMotion } from './motion';
 import { useCountdown } from './countdown';
+import { amountControls, readAmount } from '../lib/wager';
 import { Sheet } from './sheet';
 import type { Action } from "./page";
-import { denominations, canBuild } from '../lib/chips.mjs';
+import { canBuild } from '../lib/chips.mjs';
 
 type Player=View['seats'][number];
 type Send=(a:Action)=>Promise<boolean>;
 type Props={t:View,instant:boolean,send:Send,busy:boolean,offline:boolean,reconnect:()=>void,help:()=>void,home:()=>void,toast:(s:string)=>void};
 const format=(v:number)=>v.toLocaleString('en-US');
-const values=denominations;
-const colors=['#b94877','#359888','#417fc0','#d64b45','#8561bc','#cf8532','#293a46'];
 const faces=['#ffcd68','#ee936f','#90cceb','#95dca2','#e9accc','#bda4f5','#ffd5a7','#87dace'];
 const fur=['#162931','#fff0d9','#ba582e','#626b79','#ffd080','#191e27','#fff6e3','#de7529'];
 export function Avatar({i}:{i:number}){
@@ -27,10 +26,6 @@ export function Avatar({i}:{i:number}){
     <path d="M21 30L24 33L27 30Z" fill="#eb8e7a"/><path d="M24 33Q22 36 20 34M24 33Q26 36 28 34" fill="none" stroke={ink} strokeWidth="1.3" strokeLinecap="round"/>
     <path d="M4 29L12 30M5 34L12 33M36 30L44 29M36 33L43 34" stroke={ink} strokeWidth="1.1"/>
   </svg>
-}
-function Chip({n}:{n:number}){return <span className="chip" style={{'--chip':colors[values.indexOf(n)]} as CSSProperties}><span>{n}</span></span>}
-export function Chips({add}:{add?:(n:number)=>void}){
-  return <div className="chips">{values.map(n=>add?<button key={n} aria-label={'加 '+n} onClick={()=>add(n)}><Chip n={n}/></button>:<Chip n={n} key={n}/>)}</div>
 }
 function PlayingCard({card}:{card?:Card}){
   if(!card)return <div className="card empty"/>;
@@ -76,28 +71,75 @@ function Seat({t,p,slot,seconds,zoom}:{t:View,p:Player,slot:number,seconds:numbe
     </div>
   </div>
 }
-function Raise({t,send,close,busy,start}:{t:View,send:Send,close:()=>void,busy:boolean,start:number}){
+function Raise({t,send,close,busy}:SheetProps){
   const l=t.legal!;
-  const steps=Math.ceil((l.max-l.min)/5);
-  const at=(i:number)=>Math.min(l.max,l.min+Math.max(0,i)*5);
-  const index=(n:number)=>n>=l.max?steps:Math.max(0,Math.floor((n-l.min)/5));
-  const snap=(n:number)=>at(index(n));
-  const [sum,set]=useState(()=>snap(t.target+start));
-  const amount=sum;
-  const valid=amount>=l.min&&amount<=l.max&&((amount-l.min)%5===0||amount===l.max&&l.allIn);
-  const [raw,setRaw]=useState(sum?String(sum):'');
-  function change(v:number){const n=Math.max(0,v);set(n);setRaw(n?String(n):'')}
-  return <Sheet title={t.target?'加注到':'下注'} close={close}>
+  const me=t.seats.find(s=>s.id===t.me)!;
+  const {steps,at,index,valid,shift,fraction}=amountControls(l);
+  const [raw,setRaw]=useState(String(l.min));
+  const [invalid,mark]=useState(false);
+  function change(n:number){mark(false);setRaw(String(n))}
+  const amount=Number(raw);
+  const ok=!invalid&&valid(amount);
+  const only=l.min===l.max;
+  const extra=amount-me.bet;
+  const pot=t.pot+l.call;
+  const full=l.full??l.min;
+  const increment=full-t.target;
+  const large=l.max>=100000||t.target>=100000;
+  const presets=[
+    {label:'最小',value:l.min},
+    {label:'半池',value:fraction(t.target+pot/2)},
+    {label:'一池',value:fraction(t.target+pot)},
+    {label:l.allIn?'全下':'最大',value:l.max}
+  ];
+  const hint=invalid?'请输入不超过 12 位的整数':amount<l.min?'最低为 '+format(l.min):amount>l.max?'最高为 '+format(l.max):!ok?'从 '+format(l.min)+' 起，每次递增 5':'';
+  const confirm=async()=>{
+    if(!ok||busy)return;
+    if(await send({type:'raise',amount}))close();
+  };
+  return <Sheet title={only?'确认全下':t.target?'加注到':'下注'} close={close}>
     <div className="raise">
-    <div className={'measure'+(raw.length>=7?' long-number':'')}><button aria-label="减 5" disabled={amount<=l.min} onClick={()=>change(at(index(amount)-1))}>−5</button>
-      <input aria-label="本轮总额" inputMode="numeric" value={raw} placeholder={String(l.min)} onFocus={e=>e.target.select()} onChange={e=>{const v=e.target.value;if(/^\d{0,8}$/.test(v))change(Number(v));else change(0)}}/>
-      <button aria-label="加 5 点" disabled={amount>=l.max} onClick={()=>change(amount<l.min?l.min:at(index(amount)+1))}>+5</button></div>
-      <p aria-live="polite">{l.shortOnly?'不足完整加注，只能全下到 '+format(l.max):<>最低{t.target?'加到':'下注'} <b>{format(l.min)}</b> · 最高 {format(l.max)}{!valid?' · 按 5 递增':''}</>}</p>
-      <input aria-label="调整数额" type="range" min={0} max={steps} disabled={!steps} step={1} aria-valuetext={'加到 '+snap(amount)} value={index(amount)} onChange={e=>change(at(Number(e.target.value)))}/>
-      <Chips add={n=>change(snap((valid?sum:t.target)+n))}/>
-      <div className="quick">{[l.min,t.target+(t.pot+l.call)/2,t.target+t.pot+l.call,l.max].map((v,i)=><button key={i} onClick={()=>change(snap(v))}>{['最小','半池','一池',l.allIn?'全下':'最大'][i]}</button>)}</div>
-      <div className="quick">{[100,500,1000,2000].map(n=><button key={n} disabled={snap(n)!==n} onClick={()=>change(n)}>{n}</button>)}</div>
-      <button className="btn primary" disabled={!valid||busy} onClick={async()=>{if(await send({type:'raise',amount}))close()}}>{amount===l.max&&l.allIn?'确认全下':t.target?'确认加到':'确认下注'} {format(amount)}</button>
+      <div className={'wager-context'+(large?' large-figures':'')}>
+        <span>当前注额<b>{format(t.target)}</b></span>
+        <span>我本轮已投<b>{format(me.bet)}</b></span>
+        <span>本次再投<b>{ok?format(extra):'—'}</b></span>
+      </div>
+      <p className="limit" id="amount-rule">
+        {l.shortOnly?'完整加注需到 '+format(full)+'，余额只够全下':
+          only?'本轮只有全下能达到最低额':
+          t.target?<><span>现注 {format(t.target)} ＋ 增量 {format(increment)}</span> ＝ <b>最低 {format(l.min)}</b></>:
+          <>本轮首注 · 最低 <b>{format(l.min)}</b></>}
+      </p>
+      {!only&&<>
+        <div className={'measure'+(raw.length>=7?' long-number':'')+(raw.length>8?' wide-number':'')}>
+          <button aria-label="减 5" disabled={amount<=l.min} onClick={()=>change(shift(amount,-1))}>−5</button>
+          <input aria-label="本轮总额" aria-invalid={!ok} aria-describedby="amount-rule" inputMode="numeric" autoComplete="off" enterKeyHint="done" value={raw}
+            placeholder={String(l.min)} onFocus={e=>e.target.select()} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
+            onChange={e=>{
+              const value=readAmount(e.target.value);
+              mark(value===null);setRaw(value??'');
+            }}/>
+          <button aria-label="加 5 点" disabled={amount>=l.max} onClick={()=>change(shift(amount,1))}>+5</button>
+        </div>
+        <p className="wager-help" aria-live="polite">{hint?<span role="alert">{hint}</span>:'输入本轮总额 · 每次微调 5'}</p>
+        <input aria-label="调整数额" type="range" min={0} max={steps} step={1} aria-valuetext={'本轮总额 '+at(index(amount))} value={index(amount)} onChange={e=>change(at(Number(e.target.value)))}/>
+        <div className="wager-grid increments" aria-label="在输入金额上增加">
+          {[50,100,500,1000].map(delta=>{
+            const value=(ok?amount:l.min)+delta;
+            return <button key={delta} disabled={!ok||!valid(value)} onClick={()=>change(value)}>+{delta}</button>
+          })}
+        </div>
+        <div className={'wager-grid presets'+(large?' large-figures':'')} aria-label="设置本轮总额">
+          {presets.map(({label,value},i)=>{
+            const unavailable=value===null||presets.slice(0,i).some(p=>p.value===value);
+            return <button key={label} aria-label={label} aria-description={unavailable?'当前不可用':'本轮总额 '+format(value!)} disabled={unavailable} aria-pressed={!unavailable&&ok&&value===amount}
+              onClick={()=>value!==null&&change(value)}>{label}<b>{unavailable?'—':format(value!)}</b></button>
+          })}
+        </div>
+      </>}
+      <button className="btn primary" disabled={!ok||busy} onClick={confirm}>
+        {!ok?'请检查总额':(amount===l.max&&l.allIn?'确认全下':t.target?'确认加到':'确认下注')+' '+format(amount)}
+      </button>
     </div>
   </Sheet>
 }
@@ -290,8 +332,8 @@ export function TableScreen({t,instant,send,busy,offline,reconnect,home,help,toa
   const root=useTableMotion(t,offline,instant);
   const [enterFromLobby]=useState(!instant);
   const deal=t.dealId??t.hand;
-  const [selection,select]=useState({name:'' as Panel,deal,step:t.step,start:0});
-  const setPanel=(name:Panel,start=0)=>select({name,deal,step:t.step,start});
+  const [selection,select]=useState({name:'' as Panel,deal,step:t.step});
+  const setPanel=(name:Panel)=>select({name,deal,step:t.step});
   // A new hand may reuse number 1. Do not render even a single frame of its cards in an old dialog.
   const scoped=['raise','hand','reset','reveal','outcome'].includes(selection.name);
   const panel=(scoped&&selection.deal!==deal)||(selection.name==='raise'&&selection.step!==t.step)?'':selection.name;
@@ -299,7 +341,7 @@ export function TableScreen({t,instant,send,busy,offline,reconnect,home,help,toa
   const [exitChoice,confirmExit]=useState<{panel:typeof selection,deal:number}|null>(null);
   const exit=exitChoice?.panel===selection&&exitChoice.deal===deal;
   // A previous panel may still be waiting on a request when another is opened.
-  const close=()=>select(current=>current===selection?{name:'',deal,step:t.step,start:0}:current);
+  const close=()=>select(current=>current===selection?{name:'',deal,step:t.step}:current);
   const chat=t.lines.filter(l=>l.who).at(-1);
   const active=t.turn===t.me;
   useEffect(()=>{if(t.vote?.eligible&&!t.vote.sent)setPanel('')},[t.vote?.eligible,t.vote?.sent]);
@@ -368,12 +410,12 @@ export function TableScreen({t,instant,send,busy,offline,reconnect,home,help,toa
       </div>}
     </section>
     <section className="console">
-      <div className={'mine-info'+(me.chips>=100000||me.paid>=100000?' concise':'')}>
+      {finished?<ResultBanner winners={winners} open={openResult}/>:<div className={'mine-info'+(me.chips>=100000||me.bet>=100000?' concise':'')}>
         <strong>我 · {me.seatNo} 号<span>位</span></strong>
         <span>筹码 {format(me.chips)}</span>
-        {me.playing&&<span>已投 {format(me.paid)}</span>}
+        {me.playing&&<span>本轮 {format(me.bet)}</span>}
         {me.playing&&!me.folded&&me.handName&&<b>{me.handName}</b>}
-      </div>
+      </div>}
       <div className="activity">
         <button className="quiet points-open" onClick={()=>setPanel('scores')}>补码 / 退码 / 结算{t.queuedRefill||t.queuedReturn?' •':''}</button>
         {(mayReveal||(!t.turn&&me.playing&&!me.shown))&&<button className="quiet show-hand" disabled={busy||offline} onClick={()=>mayReveal?setPanel('reveal'):send({type:'show'})}>亮手牌</button>}
@@ -381,7 +423,6 @@ export function TableScreen({t,instant,send,busy,offline,reconnect,home,help,toa
         <button className="round" aria-label="牌局记录" onClick={()=>setPanel('log')}><History size={20}/></button>
         <button className="round chat" aria-label="桌内聊天" onClick={()=>setPanel('chat')}><MessageCircle size={20}/>{chat&&chat.id>read&&chat.who!==me.name&&<i/>}</button>
       </div>
-      {finished?<ResultBanner winners={winners} open={openResult}/>:<Chips add={l?.canRaise&&!offline?n=>setPanel('raise',n):undefined}/>}
       {me.chips<0?<button className="btn secondary paused-cta" onClick={()=>setPanel('scores')}>已暂停 · 补码或结算离桌</button>:t.vote?(t.vote.eligible&&!t.vote.sent?<div className="run-actions">
         <button className="btn secondary" disabled={busy||offline} onClick={()=>send({type:'runVote',twice:false})}>发一次</button>
         <button className="btn primary" disabled={busy||offline} onClick={()=>send({type:'runVote',twice:true})}>发两次 · {seconds} 秒</button>
@@ -426,7 +467,7 @@ export function TableScreen({t,instant,send,busy,offline,reconnect,home,help,toa
       <p className="zoom-caption">{me.folded?'已弃牌':me.handName||'等待公共牌'}{active?' · 轮到你了，剩余 '+seconds+' 秒':''}</p>
     </Sheet>}
     {(panel==='chat'||panel==='log')&&<Chat history={panel==='log'} t={t} send={send} busy={busy} close={close} onRead={setRead}/>}
-    {panel==='raise'&&l&&<Raise key={t.step} t={t} start={selection.start} close={close} send={send} busy={busy||offline}/>}
+    {panel==='raise'&&l&&<Raise key={t.step} t={t} close={close} send={send} busy={busy||offline}/>}
     {panel==='options'&&<Sheet title="牌桌管理" close={close}>
       <People t={t} send={send} busy={busy||offline} close={close}/>
       <div className="menu">

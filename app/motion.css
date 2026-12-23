@@ -31,12 +31,6 @@
 @media(max-width:680px){.sheet{--slide:min(9dvh,46px)}}
 .sheet:focus{outline:none}
 .sheetbar .round:focus-visible{outline:2px solid var(--gold)}
-.flight-layer .flow-chip{
-  position:absolute;inset:0 auto auto 0;width:clamp(14px,4.4vw,19px);aspect-ratio:1;border-radius:50%;
-  opacity:0;background:radial-gradient(circle,#e5b754 0 43%,#885a21 45% 51%,transparent 53%),
-    repeating-conic-gradient(#ffedb3 0 20deg,#c68b2d 20deg 45deg);
-  border:1px solid #ffe5a8;box-shadow:0 2px 0 #734721,0 4px 6px #03201f70
-}
 .flight-layer .back.in-flight{margin:0}
 .active .plate{box-shadow:0 0 0 2px #ffc640,0 0 13px #ffcc4369}
 .plate b,.pot b,.turn-now time,.seat-notes em,.turn-next,.measure input,.btn small,.waiting,.win-banner b{font-variant-numeric:tabular-nums}
